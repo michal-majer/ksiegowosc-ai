@@ -46,8 +46,19 @@ do 2020 i kody krajów sprzed brexitu, więc nie ma już kopii.
 | `KodyKrajow_v6-0E.xsd` | http://crd.gov.pl/xml/schematy/dziedzinowe/mf/2020/03/11/eD/DefinicjeTypy/KodyKrajow_v6-0E.xsd | `ab0be78e7874d819e42ce2c28ac8c46f6eef68110dff3644bb0d8c3fae7d85f8` |
 | `KodyKrajowUE_v3-0E.xsd` | http://crd.gov.pl/xml/schematy/dziedzinowe/mf/2021/01/04/eD/KodyUE/KodyKrajowUE_v3-0E.xsd | `443b082a889f9569beaef52219e8021366f86989b1b79ca57b5adc08a1d2fd25` |
 
-VAT-UE(5) przyjmuje tylko `CelZlozenia` 1; korekta to osobny formularz VAT-UEK(5) (wzór 2020/07/03/9689),
-którego generator jeszcze nie buduje. VAT-UE składa się za miesiąc także przy kwartalnym VAT.
+VAT-UE(5) przyjmuje tylko `CelZlozenia` 1; korekta to osobny formularz VAT-UEK(5) (katalog niżej).
+VAT-UE składa się za miesiąc także przy kwartalnym VAT.
+
+## `vat-uek-5/` — VAT-UEK(5), wersja schemy 2-0E (korekta VAT-UE od 1.01.2021)
+
+| Plik | Źródło | SHA-256 oryginału |
+|---|---|---|
+| `schemat.xsd` | http://crd.gov.pl/wzor/2021/01/12/10294/schemat.xsd (pobrany 21.12.2026) | `481f6bee679c00e4e7e5041989809859f80d419c54ae777245244f42f3da7326` |
+
+Pozostałe pięć plików to te same kopie co w `vat-ue-5/` (te same źródła i sumy, `schemaLocation` na sąsiada).
+Wiersz korekty ma część BYŁO (`P_UBa`–`P_UBc`, jak w złożonej informacji) i część JEST (`P_UJa`–`P_UJc`):
+nowy nabywca tylko JEST, nabywca do usunięcia tylko BYŁO, zmieniona kwota obie. `CelZlozenia` ma jedną
+wartość, 1. Starszy wzór 2020/07/03/9689 przyjmuje lata do 2020.
 
 ## `kedu-5-7/` — KEDU 5.7 (specyfikacja EWD 2.27, od 25.04.2026), dokument ZUS DRA
 

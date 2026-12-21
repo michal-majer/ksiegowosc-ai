@@ -79,7 +79,7 @@ Repo zbiera skille do finansów polskiej JDG. Na start jeden: `skills/zamkniecie
 
 ## Zakres plików (12.2026)
 
-JPK_V7K i JPK_V7M, VAT-UE tylko usługi, DRA dla właściciela płacącego tylko za siebie: ryczałt, skala i liniowy, składki społeczne z Funduszem Pracy i roczne rozliczenie zdrowotnej w kwietniu. Tak samo w Autopilocie i w skrypcie, poza Małym ZUS Plus (tylko skrypt). Reszta (WDT, odwrotne obciążenie, import usług, pracownicy w DRA) zatrzymuje się z opisem.
+JPK_V7K i JPK_V7M, VAT-UE tylko usługi, DRA dla właściciela płacącego tylko za siebie: ryczałt, skala i liniowy, składki społeczne z Funduszem Pracy i roczne rozliczenie zdrowotnej w kwietniu. Tak samo w Autopilocie i w skrypcie, poza Małym ZUS Plus (tylko skrypt). Skrypt składa też korekty: JPK_V7 (ewidencja, deklaracja albo obie), VAT-UEK i DRA pod kolejnym numerem. JPK_V7 od rozliczenia za luty 2026. Reszta (WDT, odwrotne obciążenie, import usług, pracownicy w DRA) zatrzymuje się z opisem.
 
 ## Bezpieczeństwo
 

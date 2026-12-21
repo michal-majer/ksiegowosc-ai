@@ -18,7 +18,8 @@ Zasady:
 
 Zakres (stan 12.2026): JPK_V7K (VAT kwartalny) i JPK_V7M (VAT miesięczny), VAT-UE tylko usługi
 (część E/Grupa 3), DRA osoby opłacającej składki tylko za siebie: ryczałt, skala i liniowy, ze składkami
-społecznymi albo bez, z rocznym rozliczeniem zdrowotnej w kwietniu. Reszta zatrzymuje się z uwagą.
+społecznymi albo bez, z rocznym rozliczeniem zdrowotnej w kwietniu. Korekty: JPK_V7 (ewidencja, deklaracja
+albo obie), VAT-UEK(5) i DRA pod kolejnym numerem. Reszta zatrzymuje się z uwagą.
 
 Układ plików przeniesiony z generatorów Autopilota (te same schematy, ta sama kolejność pól).
 """
@@ -47,6 +48,7 @@ JPK_VARIANTS = {
 }
 JPK_ETD_NS = "http://crd.gov.pl/xml/schematy/dziedzinowe/mf/2022/09/13/eD/DefinicjeTypy/"
 VATUE_NS = "http://crd.gov.pl/wzor/2021/01/12/10293/"
+VATUEK_NS = "http://crd.gov.pl/wzor/2021/01/12/10294/"
 VATUE_ETD_NS = "http://crd.gov.pl/xml/schematy/dziedzinowe/mf/2020/03/11/eD/DefinicjeTypy/"
 KEDU_NS = "http://www.zus.pl/2026/KEDU_5_7"
 
@@ -285,7 +287,8 @@ DECL_ORDER = ["P_10", "P_11", "P_12", "P_13", "P_15", "P_16", "P_17", "P_18", "P
               "P_37", "P_38", "P_39", "P_40", "P_41", "P_42", "P_43", "P_48", "P_51", "P_53", "P_62"]
 
 
-def jpk_xml(variant, year, month, purpose, taxpayer, declaration, sales, purchases, created: dt.datetime):
+def jpk_xml(variant, year, month, purpose, taxpayer, declaration, sales, purchases, created: dt.datetime,
+            records=True, reason=None):
     t = lambda n: f"tns:{n}"
     codes = JPK_VARIANTS[variant]
 
@@ -321,7 +324,9 @@ def jpk_xml(variant, year, month, purpose, taxpayer, declaration, sales, purchas
                 T(t("KodFormularzaDekl"), codes["dekl"], {"kodSystemowy": codes["dekl_kod"], "kodPodatku": "VAT", "rodzajZobowiazania": "Z", "wersjaSchemy": "1-0E"}),
                 T(t("WariantFormularzaDekl"), codes["dekl_wariant"]), T(t("Kwartal"), q) if q is not None else None,
             ]),
-            X(t("PozycjeSzczegolowe"), [T(t(f), f"{pos[f]:.0f}") if f in pos else None for f in DECL_ORDER]),
+            # P_ORDZU (uzasadnienie korekty) zamyka PozycjeSzczegolowe w schemacie.
+            X(t("PozycjeSzczegolowe"), [*[T(t(f), f"{pos[f]:.0f}") if f in pos else None for f in DECL_ORDER],
+                                        T(t("P_ORDZU"), reason) if reason else None]),
             T(t("Pouczenia"), "1"),
         ])
     root = X(t("JPK"), [
@@ -339,7 +344,7 @@ def jpk_xml(variant, year, month, purpose, taxpayer, declaration, sales, purchas
             T(t("Email"), taxpayer["email"]),
         ])], {"rola": "Podatnik"}),
         decl,
-        X(t("Ewidencja"), [
+        None if not records else X(t("Ewidencja"), [
             *[sale_el(r, i + 1) for i, r in enumerate(sales)],
             X(t("SprzedazCtrl"), [T(t("LiczbaWierszySprzedazy"), len(sales)), T(t("PodatekNalezny"), f"{out_vat:.2f}")]),
             *[purchase_el(r, i + 1) for i, r in enumerate(purchases)],
@@ -347,6 +352,45 @@ def jpk_xml(variant, year, month, purpose, taxpayer, declaration, sales, purchas
         ]),
     ], {"xmlns:tns": codes["ns"], "xmlns:etd": JPK_ETD_NS})
     return document(root), out_vat, in_vat
+
+
+CORRECTION_SCOPES = {"oba": (True, True), "ewidencja": (True, False), "deklaracja": (False, True)}
+
+
+def jpk_parts(variant, month, purpose, scope, reason):
+    """Części pliku (ewidencja, deklaracja) według broszury MF „JPK_VAT z deklaracją”.
+
+    Korekta samej ewidencji ma Naglowek, Podmiot1 i Ewidencję, samej deklaracji Naglowek, Podmiot1 i Deklarację,
+    obu części wszystkie cztery; poprawiona część jest zawsze cała. P_ORDZU należy do części deklaracyjnej.
+    """
+    due = variant == "M" or month % 3 == 0
+    if purpose == 1:
+        if scope is not None or reason:
+            raise InputError("jpk.zakres_korekty i jpk.uzasadnienie_korekty podaje się tylko przy korekcie (jpk.cel 2).")
+        return True, due
+    if scope is not None and scope not in CORRECTION_SCOPES:
+        raise InputError("jpk.zakres_korekty: oba, ewidencja albo deklaracja.")
+    if not due:
+        if scope in ("oba", "deklaracja"):
+            raise InputError("Plik za ten miesiąc nie ma deklaracji (VAT-7K składa się w ostatnim miesiącu kwartału), "
+                             "więc korekta obejmuje tylko ewidencję: jpk.zakres_korekty „ewidencja” albo bez niego.")
+        if reason:
+            raise InputError("jpk.uzasadnienie_korekty (P_ORDZU) należy do deklaracji, a plik za ten miesiąc jej nie ma.")
+        return True, False
+    if scope is None:
+        raise InputError("Plik za ten miesiąc ma ewidencję i deklarację: podaj jpk.zakres_korekty "
+                         "(ewidencja, deklaracja albo oba), czyli co korygujesz.")
+    if scope == "ewidencja" and reason:
+        raise InputError("jpk.uzasadnienie_korekty (P_ORDZU) należy do deklaracji, a korekta samej ewidencji jej nie ma.")
+    return CORRECTION_SCOPES[scope]
+
+
+def jpk_correction_last_day(variant, year, month) -> dt.date:
+    """Zobowiązanie przedawnia się 5 lat od końca roku, w którym minął termin płatności (art. 70 § 1 Ordynacji
+    podatkowej); VAT za grudzień albo IV kwartał jest płatny w styczniu następnego roku."""
+    period_end = -(-month // 3) * 3 if variant == "K" else month
+    due_year = year + 1 if period_end == 12 else year
+    return dt.date(due_year + 5, 12, 31)
 
 
 def build_jpk(data, year, month, created):
@@ -358,9 +402,31 @@ def build_jpk(data, year, month, created):
     variant = jpk.get("wariant")
     if variant not in JPK_VARIANTS:
         raise InputError("jpk.wariant: K (VAT kwartalny, JPK_V7K) albo M (VAT miesięczny, JPK_V7M).")
-    sales, purchases = rows_of(data, year, month, issues)
+    reason = (jpk.get("uzasadnienie_korekty") or "").strip() or None
+    if reason and len(reason) > 3500:
+        raise InputError("jpk.uzasadnienie_korekty: najwyżej 3500 znaków (P_ORDZU).")
+    with_records, with_declaration = jpk_parts(variant, month, purpose, jpk.get("zakres_korekty"), reason)
+    if purpose == 2:
+        last_day = jpk_correction_last_day(variant, year, month)
+        if created.date() > last_day:
+            issues.add("korekta_po_przedawnieniu", None, True,
+                       f"VAT za ten okres przedawnił się z końcem {last_day.year} r. (5 lat od końca roku, w którym minął "
+                       "termin płatności), więc korekta nie zmieni już zobowiązania.")
+        issues.add("korekta_warunki", None, False,
+                   "Korekty nie składa się w czasie kontroli podatkowej ani postępowania w tej sprawie (art. 81b Ordynacji). "
+                   "Gdy korekta podnosi VAT do zapłaty, dopłać różnicę z odsetkami. Zmieniona sprzedaż usług do UE "
+                   "wymaga też korekty VAT-UE (VAT-UEK).")
+    if (year, month) < (2026, 2):
+        # Broszura MF: wersja (2) za okresy od stycznia 2022 do stycznia 2026, wersja (3) od lutego 2026, także przy
+        # korektach. Schemat (3) sprawdza sam rok, więc styczeń 2026 przeszedłby go na złym wzorze.
+        issues.add("starszy_wzor", None, True,
+                   "Skrypt składa JPK_V7 w wersji (3), od rozliczenia za luty 2026. Wcześniejszy miesiąc, także jego korektę, "
+                   "składa się na starszym wzorze, np. programem, z którego wyszedł pierwszy plik.")
+    month_issues = Issues()
+    sales, purchases = rows_of(data, year, month, month_issues)
+    issues.extend(i for i in month_issues if with_records or i["blokuje"])
     declaration = None
-    if variant == "M" or month % 3 == 0:
+    if with_declaration:
         if jpk.get("nadwyzka_z_poprzedniej") is None:
             where = "W każdym JPK_V7M" if variant == "M" else "W ostatnim miesiącu kwartału"
             raise InputError(f"{where} podaj jpk.nadwyzka_z_poprzedniej (P_39 z poprzedniej deklaracji, 0 gdy jej nie było).")
@@ -376,9 +442,12 @@ def build_jpk(data, year, month, created):
     taxpayer = data.get("podatnik", {})
     for key in ("nip", "imie", "nazwisko", "data_urodzenia", "email", "kod_urzedu"):
         req(taxpayer, key, "podatniku (JPK)")
-    xml, out_vat, in_vat = jpk_xml(variant, year, month, purpose, taxpayer, declaration, sales, purchases, created)
+    xml, out_vat, in_vat = jpk_xml(variant, year, month, purpose, taxpayer, declaration, sales, purchases, created,
+                                   records=with_records, reason=reason if with_declaration else None)
     summary = {
         "formularz": JPK_VARIANTS[variant]["nazwa"],
+        "cel": purpose,
+        "czesci": "ewidencja i deklaracja" if with_records and with_declaration else ("ewidencja" if with_records else "deklaracja"),
         "wiersze_sprzedazy": len(sales), "wiersze_zakupu": len(purchases),
         "vat_nalezny": f"{out_vat:.2f}", "vat_naliczony": f"{in_vat:.2f}",
         "deklaracja": {k: f"{v:.0f}" for k, v in declaration[1].items()} if declaration else None,
@@ -407,6 +476,9 @@ def build_vat_ue(data, year, month, sales):
     for e in services:
         e["deklarowane"] = whole(e["netto"])
     summary = {"kontrahenci": [{"kraj": e["kraj"], "nr_vat": e["nr"], "kwota_zl": f"{e['deklarowane']:.0f}", "faktury": e["faktury"]} for e in services]}
+    filed = (data.get("vat_ue") or {}).get("zlozone")
+    if filed is not None:
+        return build_vat_uek(data, year, month, services, filed, summary, issues)
     if issues.blocked or not services:
         return None, summary, issues
     tp = data["podatnik"]
@@ -425,6 +497,78 @@ def build_vat_ue(data, year, month, sales):
         X(t("PozycjeSzczegolowe"), [X(t("Grupa3"), [T(t("P_Ua"), e["kraj"]), T(t("P_Ub"), e["nr"]), T(t("P_Uc"), f"{e['deklarowane']:.0f}")]) for e in services]),
         T(t("Pouczenie"), "1"),
     ], {"xmlns:tns": VATUE_NS, "xmlns:etd": VATUE_ETD_NS})
+    return document(root), summary, issues
+
+
+def filed_line(raw, n):
+    """Wiersz złożonej informacji VAT-UE: {kraj, nr_vat, kwota w pełnych złotych}, jak w pliku albo UPO."""
+    where = f"vat_ue.zlozone[{n}]"
+    country = str(req(raw, "kraj", where)).strip().upper()
+    if not re.match(r"^[A-Z]{2}$", country):
+        raise InputError(f"{where}.kraj: dwie litery kodu kraju UE, np. IE.")
+    number = re.sub(r"\s", "", str(req(raw, "nr_vat", where))).upper()
+    if number.startswith(country):
+        number = number[len(country):]
+    if not re.match(r"^(\d|[A-Z]|\+|\*){1,12}$", number):
+        raise InputError(f"{where}.nr_vat: numer VAT nabywcy bez kodu kraju (do 12 znaków).")
+    amount = str(req(raw, "kwota", where)).strip()
+    if not re.match(r"^-?\d{1,12}$", amount):
+        raise InputError(f"{where}.kwota: pełne złote, jak w złożonej informacji (bez groszy).")
+    return country, number, Decimal(amount)
+
+
+def build_vat_uek(data, year, month, services, filed_raw, summary, issues):
+    """VAT-UEK(5): tylko nabywcy, których wiersz się zmienia. BYŁO = wiersz złożonej informacji (podaje użytkownik,
+    nigdy z dzisiejszych faktur), JEST = wiersz z faktur; nowy nabywca tylko JEST, nabywca do usunięcia tylko BYŁO."""
+    if not isinstance(filed_raw, list) or not filed_raw:
+        raise InputError("vat_ue.zlozone: lista wierszy złożonej informacji. Bez złożonej informacji składa się VAT-UE, nie korektę.")
+    filed: dict[tuple, Decimal] = {}
+    for n, raw in enumerate(filed_raw):
+        country, number, amount = filed_line(raw, n)
+        if (country, number) in filed:
+            raise InputError(f"vat_ue.zlozone: nabywca {country}{number} stoi dwa razy; złożona informacja ma jeden wiersz na nabywcę.")
+        filed[(country, number)] = amount
+    now = {(e["kraj"], e["nr"]): e["deklarowane"] for e in services}
+    lines = []
+    for key in sorted(set(filed) | set(now)):
+        was, is_ = filed.get(key), now.get(key)
+        if was is not None and is_ is not None and was == is_:
+            continue
+        lines.append((key, was, is_))
+    summary = {**summary, "korekta": [{"kraj": k[0], "nr_vat": k[1], "bylo_zl": None if b is None else f"{b:.0f}",
+                                       "jest_zl": None if j is None else f"{j:.0f}"} for k, b, j in lines]}
+    if issues.blocked:
+        return None, summary, issues
+    if not lines:
+        issues.add("korekta_niepotrzebna", None, False, "Wiersze złożonej informacji zgadzają się z fakturami: VAT-UEK nie jest potrzebna.")
+        return None, summary, issues
+    issues.add("korekta_warunki", None, False,
+               "VAT-UEK składasz niezwłocznie po znalezieniu błędu, do tego samego urzędu i tylko elektronicznie. "
+               "Gdy ta sama sprzedaż jest w JPK_V7, popraw też JPK (jpk.cel 2).")
+    tp = data["podatnik"]
+    t = lambda n: f"tns:{n}"
+    e_ = lambda n: f"etd:{n}"
+
+    def line_el(key, was, is_):
+        return X(t("Grupa3"), [
+            *([] if was is None else [T(t("P_UBa"), key[0]), T(t("P_UBb"), key[1]), T(t("P_UBc"), f"{was:.0f}")]),
+            *([] if is_ is None else [T(t("P_UJa"), key[0]), T(t("P_UJb"), key[1]), T(t("P_UJc"), f"{is_:.0f}")]),
+        ])
+
+    root = X(t("Deklaracja"), [
+        X(t("Naglowek"), [
+            T(t("KodFormularza"), "VAT-UEK", {"kodSystemowy": "VATUEK (5)", "wersjaSchemy": "2-0E"}),
+            T(t("WariantFormularza"), "5"), T(t("Rok"), year), T(t("Miesiac"), month),
+            # Formularz ma tu jedną wartość: VAT-UEK jest korektą z samej natury.
+            T(t("CelZlozenia"), "1"), T(t("KodUrzedu"), tp["kod_urzedu"]),
+        ]),
+        X(t("Podmiot1"), [X(e_("OsobaFizyczna"), [
+            T(e_("NIP"), tp["nip"]), T(e_("ImiePierwsze"), upper(tp["imie"])),
+            T(e_("Nazwisko"), upper(tp["nazwisko"])), T(e_("DataUrodzenia"), tp["data_urodzenia"]),
+        ])], {"rola": "Podatnik"}),
+        X(t("PozycjeSzczegolowe"), [line_el(*line) for line in lines]),
+        T(t("Pouczenie"), "1"),
+    ], {"xmlns:tns": VATUEK_NS, "xmlns:etd": VATUE_ETD_NS})
     return document(root), summary, issues
 
 
@@ -560,9 +704,40 @@ def annual_of(z, issues: Issues):
     return (fields, max(diff, ZERO)), summary
 
 
+DRA_LAST_CORRECTION_NUMBER = 39  # 02–39 to korekty; od 40 numery na inne cele (np. drugi komplet dokumentów)
+
+
+def dra_correction_last_day(year, month) -> dt.date:
+    """Korektę DRA za styczeń 2022 i później składa się najpóźniej 5 lat od terminu składek (20. dnia następnego
+    miesiąca, kod terminu 6); za lata 1999–2021 tylko do 31.12.2023 (zus.pl, „Korekta dokumentów”)."""
+    if year < 2022:
+        return dt.date(2023, 12, 31)
+    due_year, due_month = (year + 1, 1) if month == 12 else (year, month + 1)
+    return dt.date(due_year + 5, due_month, 20)
+
+
+def dra_number(z) -> int:
+    raw = str(z.get("numer_deklaracji", 1)).strip()
+    if not re.match(r"^\d{1,2}$", raw) or not 1 <= int(raw) <= DRA_LAST_CORRECTION_NUMBER:
+        raise InputError(f"zus.numer_deklaracji: 1 dla pierwszej DRA za miesiąc, przy korekcie kolejny numer od 2 do "
+                         f"{DRA_LAST_CORRECTION_NUMBER} (ostatni numer za miesiąc widać w ePłatniku).")
+    return int(raw)
+
+
 def build_dra(data, year, month, filled_on):
     issues = Issues()
     z = data.get("zus", {})
+    number = dra_number(z)
+    if number > 1:
+        last_day = dra_correction_last_day(year, month)
+        if dt.date.fromisoformat(filled_on) > last_day:
+            issues.add("korekta_po_terminie", None, True,
+                       f"Korektę DRA za ten miesiąc można było złożyć do {last_day.strftime('%d.%m.%Y')}.")
+        issues.add("korekta_dra", None, False,
+                   f"To korekta: cała DRA z prawidłowymi kwotami pod numerem {number:02d}, kolejnym po ostatniej DRA za ten miesiąc "
+                   "w ePłatniku. Płacąc tylko za siebie, nie dołączasz raportu imiennego. ZUS prosi o korektę w ciągu 7 dni od "
+                   "znalezienia błędu; zaległość dopłacasz z odsetkami, nadpłatę ZUS zwraca na wniosek."
+                   + (" Korekta za kwiecień zawiera całe roczne rozliczenie zdrowotnej, zgodne z zeznaniem rocznym." if month == 4 else ""))
     form = z.get("forma")
     if form == "ryczalt_tylko_zdrowotna":  # zapis sprzed 12.2026: ryczałt bez składek społecznych
         form, z = "ryczalt", {**z, "spoleczne": z.get("spoleczne")}
@@ -592,7 +767,7 @@ def build_dra(data, year, month, filled_on):
     period = f"{year}-{month:02d}"
     F = lambda pairs: [T(k, a(v)) for k, v in pairs]
     dra = X("ZUSDRA", [
-        X("I", [T("p1", "6"), X("p2", [T("p1", "01"), T("p2", period)])]),
+        X("I", [T("p1", "6"), X("p2", [T("p1", f"{number:02d}"), T("p2", period)])]),
         X("II", [T("p1", p["nip"]), T("p2", p.get("regon")), T("p3", p["pesel"]),
                  T("p6", f"{upper(p['imie'])} {upper(p['nazwisko'])}"), T("p7", upper(p["nazwisko"])),
                  T("p8", upper(p["imie"])), T("p9", p["data_urodzenia"])]),
@@ -620,11 +795,11 @@ def build_dra(data, year, month, filled_on):
                             T("data_utworzenia_KEDU", filled_on)]),
         dra,
     ], {"xmlns": KEDU_NS, "wersja_schematu": "1"})
-    summary = {"forma": form, **health_note, "podstawa_zdrowotnej": a(health_base), "skladka_zdrowotna": a(health),
+    summary = {"numer_deklaracji": f"{number:02d}", "forma": form, **health_note, "podstawa_zdrowotnej": a(health_base), "skladka_zdrowotna": a(health),
                "spoleczne": ({k: a(v) for k, v in social.items() if k != "stopa_wypadkowa"} if social else None),
                "fundusz_pracy": a(g("fundusz_pracy")), "rozliczenie_roczne": annual_summary,
                "do_zaplaty": a(to_pay)}
-    return document(root), summary, issues
+    return (None if issues.blocked else document(root)), summary, issues
 
 
 # ---------- XSD ----------
@@ -667,11 +842,16 @@ def main(argv=None):
                 result["pliki"][codes["nazwa"].lower()] = finish(xml, summary, issues, out / f"{codes['nazwa']}_{year}-{month:02d}.xml", codes["xsd"])
         if "vat-ue" in which:
             xml, summary, issues = build_vat_ue(data, year, month, sales)
-            result["pliki"]["vat_ue"] = finish(xml, summary, issues, out / f"VAT-UE_{year}-{month:02d}.xml", "vat-ue-5",
-                                               empty_note="Brak usług dla podatników z UE w miesiącu: VAT-UE nie jest potrzebny.")
+            if (data.get("vat_ue") or {}).get("zlozone") is not None:
+                result["pliki"]["vat_uek"] = finish(xml, summary, issues, out / f"VAT-UEK_{year}-{month:02d}.xml", "vat-uek-5")
+            else:
+                result["pliki"]["vat_ue"] = finish(xml, summary, issues, out / f"VAT-UE_{year}-{month:02d}.xml", "vat-ue-5",
+                                                   empty_note="Brak usług dla podatników z UE w miesiącu: VAT-UE nie jest potrzebny.")
         if "dra" in which:
             xml, summary, issues = build_dra(data, year, month, filled)
-            result["pliki"]["dra"] = finish(xml, summary, issues, out / f"DRA{year}{month:02d}.xml", "kedu-5-7")
+            number = dra_number(data.get("zus") or {})
+            name = f"DRA{year}{month:02d}" + (f"_korekta{number:02d}" if number > 1 else "")
+            result["pliki"]["dra"] = finish(xml, summary, issues, out / f"{name}.xml", "kedu-5-7")
     except InputError as e:
         result["blad"] = str(e)
         print(json.dumps(result, ensure_ascii=False, indent=2))
