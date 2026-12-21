@@ -18,6 +18,36 @@ Liczy Autopilot albo skrypt, nie model.
 
 Dwie bramki: najpierw tabela wszystkich dokumentów i kwoty do akceptacji, potem wysyłka. Poczta i pamięć projektu są opcjonalne.
 
+## Najprościej: wklej do czatu
+
+Skopiuj tekst poniżej do swojego czatu AI (Claude, ChatGPT, Gemini, Copilot i inne). Asystent sam ustali, czego używasz, i przeprowadzi Cię przez instalację krok po kroku.
+
+```text
+Chcę zainstalować skill „zamkniecie-miesiaca-autopilot” z repozytorium
+https://github.com/michal-majer/ksiegowosc-ai (folder skills/zamkniecie-miesiaca-autopilot).
+Skill zamyka miesiąc polskiej JDG: kontrola VAT i stawek ryczałtu, pliki JPK_V7, VAT-UE i ZUS DRA.
+
+Przeprowadź mnie przez instalację, po jednym kroku naraz:
+1. Zapytaj, z jakiej aplikacji korzystam (np. Claude.ai, Claude Code, ChatGPT, Codex, Cursor, Gemini)
+   i czy mam Autopilota (autopilot.kalkulatorb2b.pl).
+2. Jeśli moja aplikacja obsługuje skille w formacie SKILL.md, podaj dokładne kroki instalacji
+   folderu skilla w tej aplikacji. Ścieżki w menu sprawdź w jej aktualnej dokumentacji, nie zgaduj.
+3. Jeśli nie obsługuje, pokaż, jak dodać treść pliku SKILL.md jako instrukcje projektu
+   albo własnego asystenta i dołączyć pliki z folderu references.
+4. Jeśli mam Autopilota, pokaż, jak podłączyć jego serwer MCP w mojej aplikacji.
+   Jeśli nie mam, powiedz, jak uruchomić skrypt scripts/deklaracje.py (Python 3.9+ i pip install lxml).
+5. Na koniec sprawdź ze mną, że działa: poproś, żebym napisał „Zamknij poprzedni miesiąc, tylko raport”.
+
+Nie proś mnie o hasła, PESEL ani dane do podpisu.
+```
+
+Jeśli Twój czat umie czytać strony, możesz też od razu pracować bez instalacji:
+
+```text
+Przeczytaj instrukcję https://raw.githubusercontent.com/michal-majer/ksiegowosc-ai/main/skills/zamkniecie-miesiaca-autopilot/SKILL.md
+i postępuj według niej. Zamknij poprzedni miesiąc, na razie tylko raport.
+```
+
 ## Instalacja
 
 Skill nie zależy od modelu ani od aplikacji agenta. Autopilot MCP działa w każdym kliencie MCP, a skrypt to zwykły Python.
