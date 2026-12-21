@@ -1,0 +1,105 @@
+{
+  "okres": "2026-11",
+  "podatnik": {
+    "nip": "1234563218",
+    "imie": "Jan",
+    "nazwisko": "Przykładowy",
+    "data_urodzenia": "1990-01-01",
+    "email": "jan@example.com",
+    "kod_urzedu": "1471",
+    "pesel": "90010112345",
+    "regon": null,
+    "kod_tytulu_zus": "051000"
+  },
+  "jpk": {
+    "wariant": "K",
+    "cel": 1,
+    "nadwyzka_z_poprzedniej": null
+  },
+  "sprzedaz": [
+    {
+      "okres": "2026-11",
+      "numer": "FV/1/11/2026",
+      "data_wystawienia": "2026-11-30",
+      "nr_ksef": "1234563218-20261130-0A1B2C3D4E5F-01",
+      "kontrahent": {
+        "nazwa": "Klient IT sp. z o.o.",
+        "nip": "9876543210"
+      },
+      "pozycje": [
+        {
+          "stawka": "23",
+          "netto": "10000.00",
+          "vat": "2300.00"
+        }
+      ],
+      "vat": "2300.00"
+    },
+    {
+      "okres": "2026-11",
+      "numer": "FVS/2/11/2026",
+      "data_wystawienia": "2026-11-30",
+      "data_sprzedazy": "2026-11-23",
+      "nr_ksef": "1234563218-20261130-0A1B2C3D4E60-02",
+      "kontrahent": {
+        "nazwa": "Klient UE Ltd",
+        "nip": "IE1234567X",
+        "kraj": "IE"
+      },
+      "pozycje": [
+        {
+          "stawka": "np-28b",
+          "netto": "400.00"
+        }
+      ]
+    }
+  ],
+  "zakupy": [
+    {
+      "okres": "2026-11",
+      "numer": "F/123/11",
+      "data_wystawienia": "2026-11-12",
+      "nr_ksef": "5555555555-20261112-0A1B2C3D4E61-03",
+      "dostawca": {
+        "nazwa": "Stacja paliw S.A.",
+        "nip": "5555555555"
+      },
+      "netto_opodatkowane": "300.00",
+      "vat": "69.00",
+      "procent_odliczenia": 50
+    },
+    {
+      "okres": "2026-11",
+      "numer": "2026/11/77",
+      "data_wystawienia": "2026-11-05",
+      "nr_ksef": "6666666666-20261105-0A1B2C3D4E62-04",
+      "dostawca": {
+        "nazwa": "Operator telekom. S.A.",
+        "nip": "6666666666"
+      },
+      "netto_opodatkowane": "100.00",
+      "vat": "23.00",
+      "procent_odliczenia": 100
+    },
+    {
+      "okres": "2026-11",
+      "numer": "OPL/11/2026",
+      "data_wystawienia": "2026-11-30",
+      "oznaczenie": "BFK",
+      "dostawca": {
+        "nazwa": "Bank S.A.",
+        "nip": "7777777777"
+      },
+      "netto_opodatkowane": "0.00",
+      "vat": "0.00",
+      "procent_odliczenia": 100
+    }
+  ],
+  "zus": {
+    "forma": "ryczalt",
+    "przecietne_wynagrodzenie": "9228.64",
+    "metoda": "od_stycznia",
+    "przychod_od_stycznia": "112000.00",
+    "spoleczne": null
+  }
+}
