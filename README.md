@@ -24,7 +24,7 @@ Skill nie zależy od modelu ani od aplikacji agenta. Autopilot MCP działa w ka�
 
 - **Agent z obsługą skilli (Claude, Codex CLI, Cursor, Gemini CLI i inne):** skopiuj folder `skills/zamkniecie-miesiaca-autopilot` do katalogu skilli swojego agenta
   (globalnie albo w projekcie, ścieżka według dokumentacji agenta) albo zainstaluj z repo narzędziem `npx skills add michal-majer/ksiegowosc-ai`.
-- **Claude.ai / Claude Desktop:** wgraj `zamkniecie-miesiaca-autopilot.skill` z Releases w Ustawieniach → Skills.
+- **Claude.ai / Claude Desktop:** wgraj plik `.skill` z Releases w Ustawieniach → Skills (albo spakuj folder skilla do ZIP).
 - **Czat bez skilli (np. ChatGPT, własny agent):** wklej `skills/zamkniecie-miesiaca-autopilot/SKILL.md` jako instrukcje projektu albo prompt systemowy i dołącz pliki z `references/`.
   Skrypt `scripts/deklaracje.py` uruchamiasz wtedy sam i wklejasz wynik.
 - Z Autopilotem: podłącz Autopilot MCP w swoim kliencie. Bez niego: `pip install lxml` dla walidacji plików.
@@ -56,7 +56,7 @@ JPK_V7K i JPK_V7M, VAT-UE tylko usługi, DRA dla właściciela płacącego tylko
 - Agent nie wpisuje haseł, kodów, PESEL-u ani danych autoryzujących i nie podpisuje za Ciebie.
 - Wysyłka deklaracji i przelewy tylko po wyraźnym „tak”, osobno za każdy miesiąc. Przelewy autoryzujesz w banku.
 - Faktury odrzucone w Autopilocie nigdy nie są księgowane.
-- Skrypty i agent niczego nie wysyłają same do urzędu ani ZUS.
+- Skrypt niczego nie wysyła. Agent wysyła deklarację (tryb C) dopiero po Twoim „tak” za dany miesiąc: klika „Wyślij” albo „Podpisz” w programie lub bramce państwowej, a podpis (Profil Zaufany, kwota przychodu) składasz Ty. Pustego pola z danymi autoryzującymi agent nie wypełnia.
 
 ## Zastrzeżenie
 
