@@ -114,6 +114,19 @@ albo użytkownik, a w bramce 1 stoi z dopiskiem „poza skryptem”.
 9. **Potwierdzenia.** Po zapłacie: `tax_mark_paid` w Autopilocie; w trybie B także zapis płatności w programie (zapis, nie nowe zlecenie przelewu).
 10. **Raport.** Co wysłano, kiedy, kwoty, numery UPO, co otwarte, decyzje do zapamiętania. Pliki (XML, KEDU, UPO) do folderu RRRR-MM, jeśli masz dostęp do plików i zgodę na pobranie.
 
+## Korekta złożonej deklaracji
+
+Poprawiasz miesiąc, który już poszedł do urzędu albo ZUS? Najpierw ustal z użytkownikiem, co jest złożone (UPO, lista dokumentów w ePłatniku), potem zbuduj korektę z pełnych, poprawionych danych miesiąca.
+
+- JPK_V7: zapytaj, co koryguje (ewidencję, deklarację czy obie części).
+- VAT-UE: korekta to osobny formularz VAT-UEK. Wiersze, które urząd już ma, podaje użytkownik ze złożonego pliku.
+- DRA: cała deklaracja pod kolejnym numerem (02, 03…). Ostatni numer za miesiąc podaje użytkownik z ePłatnika.
+- Zmiana sprzedaży do UE dotyczy zwykle i JPK_V7, i VAT-UE. Sprawdź oba pliki.
+- Każda korekta to osobna bramka 1 i osobne „tak”.
+
+W trybie 0 korekty buduje skrypt (pola i terminy: [references/generator-plikow.md](references/generator-plikow.md), „Korekty”).
+W Autopilocie użyj pól korekty narzędzi, gdy je mają: [references/autopilot-deklaracje.md](references/autopilot-deklaracje.md).
+
 ## Adaptery programów księgowych
 
 Ścieżki kliknięć w konkretnym programie są w `references/adaptery/`. Gotowy: [ING Księgowość](references/adaptery/ing-ksiegowosc.md).
